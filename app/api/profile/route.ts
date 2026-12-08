@@ -1,25 +1,23 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export async function GET() {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return NextResponse.json(
-      { status: 'error', message: 'Unauthorized. আগে লগইন করুন।' },
-      { status: 401 }
-    );
+    return NextResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 });
   }
 
-  const { data: profile, error } = await supabase
+  const { data: profile, error } = await supabaseAdmin
     .from('profiles')
-    .select('*, areas(id, name_bn, name_en)')
+    .select('*, areas (*)')
     .eq('id', user.id)
     .single();
 
-  if (error) {
-    return NextResponse.json({ status: 'error', message: error.message }, { status: 500 });
+  if (error || !profile) {
+    return NextResponse.json({ status: 'error', message: 'প্রোফাইল পাওয়া যায়নি।' }, { status: 404 });
   }
 
   return NextResponse.json({
@@ -34,46 +32,51 @@ export async function PATCH(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return NextResponse.json(
-      { status: 'error', message: 'Unauthorized. আগে লগইন করুন।' },
-      { status: 401 }
-    );
+    return NextResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 });
   }
 
   const body = await request.json();
-  const updates: Record<string, unknown> = {};
+  const { full_name, phone, default_area_id } = body;
 
-  if (typeof body.full_name === 'string' && body.full_name.trim().length > 0) {
-    updates.full_name = body.full_name.trim();
-  }
+  const updates: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
 
-  if (typeof body.phone === 'string') {
-    const cleanPhone = body.phone.trim();
-    if (cleanPhone && !/^01[3-9]\d{8}$/.test(cleanPhone)) {
+  if (typeof full_name === 'string') {
+    const trimmedName = full_name.trim();
+    if (trimmedName.length < 2) {
       return NextResponse.json(
-        { status: 'error', message: 'সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)' },
+        { status: 'error', message: 'নাম কমপক্ষে ২ অক্ষরের হতে হবে।' },
         { status: 400 }
       );
     }
-    updates.phone = cleanPhone || null;
+    updates.full_name = trimmedName;
   }
 
-  if (body.default_area_id !== undefined) {
-    updates.default_area_id = body.default_area_id || null;
+  if (phone !== undefined) {
+    if (phone === null || phone === '') {
+      updates.phone = null;
+    } else if (typeof phone === 'string') {
+      const cleanedPhone = phone.trim();
+      if (!/^01[3-9]\d{8}$/.test(cleanedPhone)) {
+        return NextResponse.json(
+          { status: 'error', message: 'সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' },
+          { status: 400 }
+        );
+      }
+      updates.phone = cleanedPhone;
+    }
   }
 
-  if (Object.keys(updates).length === 0) {
-    return NextResponse.json(
-      { status: 'error', message: 'আপডেট করার মতো কোনো বৈধ তথ্য পাওয়া যায়নি' },
-      { status: 400 }
-    );
+  if (default_area_id !== undefined) {
+    updates.default_area_id = default_area_id || null;
   }
 
-  const { data: profile, error } = await supabase
+  const { data: updatedProfile, error } = await supabaseAdmin
     .from('profiles')
     .update(updates)
     .eq('id', user.id)
-    .select('*, areas(id, name_bn, name_en)')
+    .select('*, areas (*)')
     .single();
 
   if (error) {
@@ -82,7 +85,7 @@ export async function PATCH(request: Request) {
 
   return NextResponse.json({
     status: 'ok',
-    message: 'প্রোফাইল আপডেট হয়েছে',
-    profile,
+    message: 'প্রোফাইল তথ্য সফলভাবে আপডেট হয়েছে!',
+    profile: updatedProfile,
   });
 }
