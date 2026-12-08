@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+
+export async function GET(request: Request) {
+  const { searchParams, origin } = new URL(request.url);
+  const code = searchParams.get('code');
+
+  if (code) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+    if (!error) {
+      return NextResponse.redirect(`${origin}/api/profile`);
+    }
+
+    return NextResponse.json(
+      { status: 'error', message: error.message },
+      { status: 400 }
+    );
+  }
+
+  return NextResponse.json(
+    { status: 'error', message: 'Authorization code পাওয়া যায়নি' },
+    { status: 400 }
+  );
+}
