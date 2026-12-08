@@ -50,8 +50,16 @@ export async function GET(
     return NextResponse.json({ status: 'error', message: 'সার্ভিস রিকোয়েস্ট পাওয়া যায়নি।' }, { status: 404 });
   }
 
-  // শুধুমাত্র রিকোয়েস্টের কাস্টমার বা ম্যাচ হওয়া প্রোভাইডার দেখতে পারবে
+  // Only the customer and providers matched to this request may inspect it.
   const isCustomer = serviceRequest.customer_id === user.id;
+  const { data: currentProvider } = await supabaseAdmin
+    .from('providers')
+    .select('id')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  const isAssignedProvider = Boolean(currentProvider) &&
+    serviceRequest.assigned_provider_id === currentProvider?.id;
   const isMatchedProvider = (serviceRequest.request_matches || []).some(
     (m: { providers?: { user_id?: string } }) => m.providers?.user_id === user.id
   );
@@ -60,18 +68,24 @@ export async function GET(
     return NextResponse.json({ status: 'error', message: 'Forbidden' }, { status: 403 });
   }
 
-  // প্রাইভেসি সুরক্ষা: কাজ accepted হওয়ার আগে ফোন নম্বর লুকানো থাকবে
-  const revealPhones = ['accepted', 'in_progress', 'completed'].includes(serviceRequest.status);
+  const bookingConfirmed = ['accepted', 'in_progress', 'completed'].includes(serviceRequest.status);
+  const maySeeCustomerPhone = isCustomer || (isAssignedProvider && bookingConfirmed);
 
-  if (!revealPhones && serviceRequest.customer) {
+  if (!maySeeCustomerPhone && serviceRequest.customer) {
     serviceRequest.customer.phone = null;
+  }
+
+  // Exact address is visible to the customer and the selected provider only.
+  if (!isCustomer && !isAssignedProvider) {
+    serviceRequest.address_details = null;
   }
 
   if (Array.isArray(serviceRequest.request_matches)) {
     serviceRequest.request_matches = serviceRequest.request_matches.map((m: Record<string, unknown>) => {
-      const prov = m.providers as { profiles?: { phone?: string | null } } | undefined;
-      if (!revealPhones && prov?.profiles) {
-        prov.profiles.phone = null;
+      const provider = m.providers as { id?: string; profiles?: { phone?: string | null } } | undefined;
+      // Customer sees contact details only for the provider they selected.
+      if (!isCustomer || provider?.id !== serviceRequest.assigned_provider_id) {
+        if (provider?.profiles) provider.profiles.phone = null;
       }
       return m;
     });
@@ -134,13 +148,14 @@ export async function PATCH(
       .eq('request_id', requestId)
       .single();
 
-    if (!selectedMatch || !['quoted', 'notified'].includes(selectedMatch.status)) {
+    if (!selectedMatch || selectedMatch.status !== 'quoted') {
       return NextResponse.json({ status: 'error', message: 'বৈধ কোটেশন বা ম্যাচ পাওয়া যায়নি।' }, { status: 400 });
     }
 
     const agreedPrice = selectedMatch.quoted_price || serviceRequest.budget_max || null;
 
-    await supabaseAdmin
+    // Compare-and-set prevents two customer tabs from assigning two providers.
+    const { data: claimedRequest, error: claimError } = await supabaseAdmin
       .from('service_requests')
       .update({
         status: 'accepted',
@@ -148,7 +163,18 @@ export async function PATCH(
         agreed_price: agreedPrice,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', requestId);
+      .eq('id', requestId)
+      .in('status', ['open', 'matched'])
+      .is('assigned_provider_id', null)
+      .select('id')
+      .maybeSingle();
+
+    if (claimError || !claimedRequest) {
+      return NextResponse.json(
+        { status: 'error', message: 'অন্য একটি Offer ইতিমধ্যে নিশ্চিত হয়েছে। পেজটি রিফ্রেশ করুন।' },
+        { status: 409 }
+      );
+    }
 
     await supabaseAdmin
       .from('request_matches')
@@ -189,10 +215,17 @@ export async function PATCH(
       return NextResponse.json({ status: 'error', message: 'কাজ শুরু করার আগে accepted অবস্থায় থাকতে হবে।' }, { status: 400 });
     }
 
-    await supabaseAdmin
+    const { data: startedRequest, error: startError } = await supabaseAdmin
       .from('service_requests')
       .update({ status: 'in_progress', updated_at: new Date().toISOString() })
-      .eq('id', requestId);
+      .eq('id', requestId)
+      .eq('status', 'accepted')
+      .select('id')
+      .maybeSingle();
+
+    if (startError || !startedRequest) {
+      return NextResponse.json({ status: 'error', message: 'কাজের স্ট্যাটাস ইতিমধ্যে পরিবর্তিত হয়েছে। রিফ্রেশ করে দেখুন।' }, { status: 409 });
+    }
 
     await supabaseAdmin
       .from('providers')
@@ -223,10 +256,17 @@ export async function PATCH(
       return NextResponse.json({ status: 'error', message: 'শুধুমাত্র চলমান কাজ সম্পন্ন করা যাবে।' }, { status: 400 });
     }
 
-    await supabaseAdmin
+    const { data: completedRequest, error: completeError } = await supabaseAdmin
       .from('service_requests')
       .update({ status: 'completed', updated_at: new Date().toISOString() })
-      .eq('id', requestId);
+      .eq('id', requestId)
+      .in('status', ['accepted', 'in_progress'])
+      .select('id')
+      .maybeSingle();
+
+    if (completeError || !completedRequest) {
+      return NextResponse.json({ status: 'error', message: 'কাজের স্ট্যাটাস ইতিমধ্যে পরিবর্তিত হয়েছে। রিফ্রেশ করে দেখুন।' }, { status: 409 });
+    }
 
     if (serviceRequest.assigned_provider_id) {
       const { data: assignedProv } = await supabaseAdmin
@@ -276,14 +316,24 @@ export async function PATCH(
     if (!isCustomer && !isAssignedProvider) {
       return NextResponse.json({ status: 'error', message: 'Forbidden' }, { status: 403 });
     }
-    if (['completed', 'cancelled'].includes(serviceRequest.status)) {
-      return NextResponse.json({ status: 'error', message: 'এই রিকোয়েস্টটি আর বাতিল করা যাবে না।' }, { status: 400 });
+    if (['in_progress', 'completed', 'cancelled'].includes(serviceRequest.status)) {
+      return NextResponse.json(
+        { status: 'error', message: 'কাজ শুরু হওয়ার পর সাধারণ cancellation করা যাবে না। Admin-এর সহায়তায় dispute/report করুন।' },
+        { status: 400 }
+      );
     }
 
-    await supabaseAdmin
+    const { data: cancelledRequest, error: cancelError } = await supabaseAdmin
       .from('service_requests')
       .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-      .eq('id', requestId);
+      .eq('id', requestId)
+      .in('status', ['open', 'matched', 'accepted'])
+      .select('id')
+      .maybeSingle();
+
+    if (cancelError || !cancelledRequest) {
+      return NextResponse.json({ status: 'error', message: 'রিকোয়েস্টের স্ট্যাটাস পরিবর্তিত হয়েছে। রিফ্রেশ করে দেখুন।' }, { status: 409 });
+    }
 
     if (serviceRequest.assigned_provider_id) {
       await supabaseAdmin

@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7faf9;
+  --foreground: #102a27;
+  --brand: #087c68;
+  --brand-dark: #075b50;
+  --brand-soft: #e8f5f0;
+  --muted: #64748b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: Arial, "Noto Sans Bengali", "Hind Siliguri", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
-  background: var(--background);
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(16, 185, 129, .055), transparent 30rem),
+    var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Arial, "Noto Sans Bengali", "Hind Siliguri", sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #b7f3d7; color: #064e3b; }
+a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a { outline-offset: 3px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(16, 185, 129, .28);
+}
+.field-control {
+  width: 100%;
+  height: 44px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 0 13px;
+  color: #0f172a;
+  font-size: 13px;
+  transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.field-control:hover { border-color: #cbd5e1; background: white; }
+.field-control:focus { border-color: #0d9488; background: white; outline: none; box-shadow: 0 0 0 4px rgba(13, 148, 136, .09); }
+.field-control::placeholder { color: #94a3b8; }
+.hero-shell {
+  background:
+    radial-gradient(circle at 76% 20%, rgba(163, 230, 53, .16), transparent 22rem),
+    linear-gradient(118deg, #073f3a 0%, #075b50 48%, #087c68 100%);
+  box-shadow: 0 28px 80px rgba(4, 70, 58, .16);
+}
+.hero-orb { position: absolute; border-radius: 9999px; pointer-events: none; filter: blur(1px); }
+.hero-orb-one { width: 28rem; height: 28rem; right: -9rem; top: -13rem; border: 1px solid rgba(255,255,255,.13); box-shadow: 0 0 0 35px rgba(255,255,255,.025), 0 0 0 70px rgba(255,255,255,.018); }
+.hero-orb-two { width: 17rem; height: 17rem; left: 35%; bottom: -14rem; background: rgba(190,242,100,.08); }
+.hero-glass-card { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 24px 70px rgba(0,0,0,.14); }
+.feature-card { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.feature-card:hover { transform: translateY(-3px); border-color: #a7f3d0; box-shadow: 0 16px 35px rgba(15, 70, 58, .07); }
+.section-kicker { color: #0f8a70; font-size: 10px; font-weight: 800; letter-spacing: .18em; }
+.provider-card { animation: rise-in .45s ease both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

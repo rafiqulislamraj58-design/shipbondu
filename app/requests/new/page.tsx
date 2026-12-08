@@ -183,6 +183,7 @@ function NewRequestForm() {
             type="text"
             required
             minLength={5}
+            maxLength={120}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="যেমন: বাসার মেইন সুইচ বোর্ড ও ফ্যান মেরামত"
@@ -198,6 +199,7 @@ function NewRequestForm() {
           <textarea
             required
             minLength={10}
+            maxLength={2000}
             rows={4}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -215,6 +217,7 @@ function NewRequestForm() {
             type="text"
             required
             minLength={5}
+            maxLength={300}
             value={addressDetails}
             onChange={(e) => setAddressDetails(e.target.value)}
             placeholder="যেমন: বাসা ১২, রোড ৪, জয়দেবপুর বাজার সংলগ্ন"
@@ -257,6 +260,7 @@ function NewRequestForm() {
             <input
               type="datetime-local"
               required
+              min={new Date(Date.now() + 60_000).toISOString().slice(0, 16)}
               value={scheduledAt}
               onChange={(e) => setScheduledAt(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none"

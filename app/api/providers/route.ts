@@ -20,9 +20,10 @@ export async function GET(request: Request) {
       verification_level,
       average_rating,
       completed_count,
-      profiles (full_name, avatar_url)
+      profiles!inner (full_name, avatar_url, phone_verified)
     `)
     .eq('verification_status', 'approved')
+    .eq('profiles.phone_verified', true)
     .order('average_rating', { ascending: false })
     .order('completed_count', { ascending: false })
     .limit(30);

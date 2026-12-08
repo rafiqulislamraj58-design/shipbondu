@@ -66,7 +66,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    await supabase.from('profiles').update({ phone: cleanPhone }).eq('id', user.id);
   } else {
     const { data: profile } = await supabase
       .from('profiles')
@@ -101,6 +100,31 @@ export async function POST(request: Request) {
       { status: 'error', message: 'কমপক্ষে একটি service area নির্বাচন করুন।' },
       { status: 400 }
     );
+  }
+  if (skills.length > 20 || categories.length > 10 || service_area_ids.length > 20) {
+    return NextResponse.json(
+      { status: 'error', message: 'দক্ষতা, ক্যাটাগরি বা এলাকার তালিকা অনুমোদিত সীমার বেশি।' },
+      { status: 400 }
+    );
+  }
+  if (
+    experience_years !== undefined &&
+    (typeof experience_years !== 'number' || !Number.isInteger(experience_years) || experience_years < 0 || experience_years > 60)
+  ) {
+    return NextResponse.json(
+      { status: 'error', message: 'অভিজ্ঞতার বছর ০ থেকে ৬০-এর মধ্যে পূর্ণসংখ্যা হতে হবে।' },
+      { status: 400 }
+    );
+  }
+
+  if (typeof phone === 'string' && phone.trim()) {
+    const { error: phoneUpdateError } = await supabase
+      .from('profiles')
+      .update({ phone: phone.trim() })
+      .eq('id', user.id);
+    if (phoneUpdateError) {
+      return NextResponse.json({ status: 'error', message: 'মোবাইল নম্বর সংরক্ষণ করা যায়নি।' }, { status: 500 });
+    }
   }
 
   const { data: provider, error } = await supabase

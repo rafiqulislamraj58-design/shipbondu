@@ -15,9 +15,12 @@ interface MatchItem {
     id: string;
     user_id: string;
     experience_years?: number;
+    verification_level?: number;
     average_rating?: number;
+    completed_count?: number;
     profiles?: {
       full_name: string | null;
+      avatar_url?: string | null;
       phone: string | null;
     };
   };
@@ -28,7 +31,7 @@ interface ServiceRequestItem {
   customer_id: string;
   title: string;
   description: string;
-  address_details: string;
+  address_details: string | null;
   urgency: string;
   budget_min: number | null;
   budget_max: number | null;
@@ -324,7 +327,7 @@ export default function DashboardPage() {
                         {getStatusBadge(req.status)}
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
-                        {getMetaLabel(req.categories)} • {getMetaLabel(req.areas)} • ঠিকানা: {req.address_details}
+                        {getMetaLabel(req.categories)} • {getMetaLabel(req.areas)} • {req.address_details ? `ঠিকানা: ${req.address_details}` : 'নির্বাচিত হওয়ার পর ঠিকানা দেখা যাবে'}
                       </p>
                     </div>
                     {req.agreed_price && (
@@ -347,7 +350,14 @@ export default function DashboardPage() {
                           <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                             <div className="space-y-0.5 text-xs">
                               <p className="font-semibold text-slate-800">
-                                Match Score: {m.match_score} • স্ট্যাটাস: <span className="uppercase">{m.status}</span>
+                                {m.providers?.profiles?.full_name || 'যাচাইকৃত প্রোভাইডার'}
+                                {m.providers?.verification_level ? ` • Verified Level ${m.providers.verification_level}` : ''}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {m.providers?.experience_years ?? 0} বছর অভিজ্ঞতা
+                                {typeof m.providers?.average_rating === 'number' ? ` • ★ ${Number(m.providers.average_rating).toFixed(1)}` : ''}
+                                {typeof m.providers?.completed_count === 'number' ? ` • ${m.providers.completed_count}টি কাজ` : ''}
+                                {' • '}ম্যাচ স্কোর {m.match_score}
                               </p>
                               {m.quoted_price && (
                                 <p className="font-bold text-emerald-700">প্রস্তাবিত দর: ৳{m.quoted_price}</p>
@@ -355,7 +365,12 @@ export default function DashboardPage() {
                               {m.provider_note && <p className="text-slate-600">নোট: &ldquo;{m.provider_note}&rdquo;</p>}
                             </div>
 
-                            {['open', 'matched'].includes(req.status) && ['quoted', 'notified'].includes(m.status) && (
+                            {m.providers?.id && (
+                              <Link href={`/providers/${m.providers.id}`} className="text-xs font-semibold text-emerald-700 hover:underline">
+                                প্রোফাইল দেখুন
+                              </Link>
+                            )}
+                            {['open', 'matched'].includes(req.status) && m.status === 'quoted' && (
                               <button
                                 type="button"
                                 disabled={actionLoading === `accept_provider-${req.id}`}
@@ -506,7 +521,7 @@ export default function DashboardPage() {
                         {getStatusBadge(req.status)}
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
-                        {getMetaLabel(req.categories)} • {getMetaLabel(req.areas)} • ঠিকানা: {req.address_details}
+                        {getMetaLabel(req.categories)} • {getMetaLabel(req.areas)} • {req.address_details ? `ঠিকানা: ${req.address_details}` : 'নির্বাচিত হওয়ার পর ঠিকানা দেখা যাবে'}
                       </p>
                     </div>
                     {(req.budget_min || req.budget_max) && (

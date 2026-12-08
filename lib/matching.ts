@@ -43,8 +43,9 @@ export async function matchProvidersForRequest({
 }: MatchInput) {
   let query = supabaseAdmin
     .from('providers')
-    .select('id, user_id, verification_level, average_rating, completion_rate, response_rate, experience_years')
+    .select('id, user_id, verification_level, average_rating, completion_rate, response_rate, experience_years, profiles!inner(phone_verified)')
     .eq('verification_status', 'approved')
+    .eq('profiles.phone_verified', true)
     .eq('availability', 'available')
     .contains('categories', [categoryId])
     .contains('service_area_ids', [areaId]);

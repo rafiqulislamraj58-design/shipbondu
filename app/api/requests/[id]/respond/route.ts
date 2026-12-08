@@ -34,7 +34,7 @@ export async function POST(
     .eq('provider_id', provider.id)
     .maybeSingle();
 
-  if (!match) {
+  if (!match || match.status !== 'notified') {
     return NextResponse.json(
       { status: 'error', message: 'এই সার্ভিস রিকোয়েস্টে আপনি অনুমোদিত নন।' },
       { status: 403 }
@@ -67,7 +67,7 @@ export async function POST(
 
   if (action === 'quote') {
     const price = Number(quoted_price);
-    if (!price || price <= 0) {
+    if (!Number.isFinite(price) || price <= 0 || price > 10000000) {
       return NextResponse.json(
         { status: 'error', message: 'সঠিক কাজের চার্জ (quoted_price) উল্লেখ করুন।' },
         { status: 400 }
@@ -83,11 +83,12 @@ export async function POST(
         responded_at: new Date().toISOString(),
       })
       .eq('id', match.id)
+      .eq('status', 'notified')
       .select('*')
       .single();
 
-    if (error) {
-      return NextResponse.json({ status: 'error', message: error.message }, { status: 500 });
+    if (error || !updatedMatch) {
+      return NextResponse.json({ status: 'error', message: error?.message || 'এই Offer আর পরিবর্তন করা যাচ্ছে না।' }, { status: 409 });
     }
 
     const providerName =
@@ -117,6 +118,7 @@ export async function POST(
       responded_at: new Date().toISOString(),
     })
     .eq('id', match.id)
+    .eq('status', 'notified')
     .select('*')
     .single();
 
